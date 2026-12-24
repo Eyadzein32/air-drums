@@ -1,0 +1,16 @@
+// Lessons from zero. Each has an untimed part (the game waits for you) and a timed part with a click.
+const Lessons = (() => {
+  const mk = (id, bpm, pats, form, extra) => ({ id: 'learn-' + id, title: '', bpm, pats, form, plain: true, click: true, chords: [[45, [0, 3, 7]], [41, [0, 4, 7]], [48, [0, 4, 7]], [43, [0, 4, 7]]], voice: 'rock', ...extra });
+  return [
+    { t: 'Meet the drums', d: 'The game lights up one drum at a time. Lift your stick above it, then hit down. It waits for you.', steps: ['snare', 'snare', 'hat', 'hat', 'tom1', 'tom1', 'floor', 'floor', 'crash', 'crash', 'snare', 'hat', 'snare', 'hat'] },
+    { t: 'Soft and loud', d: 'A small lift is quiet, a big fast swing is loud. Follow the words on screen on the snare.', steps: ['snare:soft', 'snare:soft', 'snare:loud', 'snare:loud', 'snare:soft', 'snare:loud', 'snare:soft', 'snare:loud'] },
+    { t: 'Keep the beat', d: 'Count 1, 2, 3, 4 out loud. Your left hand hits the hi-hat on every number.', steps: ['hat', 'hat', 'hat', 'hat'], song: mk('beat', 66, { A: { h: 'x...x...x...x...' } }, 'AAAA') },
+    { t: 'Add the snare', d: 'Your right hand hits the snare on 2 and 4. This is the clap of every pop song.', steps: ['snare', 'snare', 'snare', 'snare'], song: mk('snare', 66, { A: { s: '....x.......x...' } }, 'AAAAAA') },
+    { t: 'Two hands together', d: 'Left hand: hi-hat on 1 and 3. Right hand: snare on 2 and 4. They take turns.', steps: ['hat', 'snare', 'hat', 'snare', 'hat', 'snare', 'hat', 'snare'], song: mk('two', 66, { A: { h: 'x.......x.......', s: '....x.......x...' } }, 'AAAAAA') },
+    { t: 'Your first rock beat', d: 'Same hands. The kick now plays on 1 and 3, together with the hi-hat. If the kick is set to play itself, just listen to it.', steps: ['hat+kick', 'snare', 'hat+kick', 'snare', 'hat+kick', 'snare', 'hat+kick', 'snare'], song: mk('rock', 70, { A: { h: 'x.......x.......', s: '....x.......x...', k: 'x.......x.......' } }, 'AAAAAAAA') },
+    { t: 'Fuller hi-hat', d: 'The hi-hat keeps going on all four counts while the snare joins on 2 and 4. On 2 and 4 both hands land together.', steps: ['hat+kick', 'hat+snare', 'hat+kick', 'hat+snare', 'hat+kick', 'hat+snare', 'hat+kick', 'hat+snare'], song: mk('full', 66, { A: { h: 'x...x...x...x...', s: '....x.......x...', k: 'x.......x.......' } }, 'AAAAAAAA') },
+    { t: 'Your first fill', d: 'A fill is a run that ends a section: snare, tom, floor tom, then a crash. Take turns with your hands.', steps: ['snare', 'snare', 'tom1', 'tom1', 'floor', 'floor', 'crash', 'snare', 'snare', 'tom1', 'tom1', 'floor', 'floor', 'crash'], song: mk('fill', 66, { A: { h: 'x.......x.......', s: '....x.......x...', k: 'x.......x.......' }, F: { s: 'x...', a: '....x...', c2: '........x...x...', k: 'x.......x.......' }, C: { c: 'x...............', s: '....x.......x...', k: 'x.......x.......' } }, 'AAAFCAAFC') },
+    { t: 'Maqsoum groove', d: 'Dum is the kick, tek is the snare: dum tek, tek dum, tek. Say it out loud while you play.', steps: ['kick', 'snare', 'snare', 'kick', 'snare', 'kick', 'snare', 'snare', 'kick', 'snare'], song: mk('maq', 64, { A: { k: 'x.......x.......', s: '..x...x.....x...' } }, 'AAAAAAAA', { chords: [[50, [0, 4, 7]], [50, [0, 4, 7]], [51, [0, 4, 7]], [48, [0, 3, 7]]] }) }
+  ];
+})();
+if (typeof module !== 'undefined') module.exports = Lessons;

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.exe
+speed report.txt
+.DS_Store
+Thumbs.db
+Upload to GitHub.bat

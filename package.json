@@ -1,0 +1,23 @@
+{
+  "name": "air-drums",
+  "productName": "Air Drums",
+  "version": "1.4.0",
+  "description": "Play a drum kit in the air with your webcam",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.eyadzein.airdrums",
+    "asar": false,
+    "files": ["main.js", "icon.png", "app/**/*", "CREDITS.md"],
+    "win": { "target": "nsis", "icon": "build/icon.ico" },
+    "nsis": { "artifactName": "AirDrums-Setup-${version}.exe" }
+  }
+}

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Air Drums</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; img-src 'self' data: blob:; worker-src 'self' blob:">
+<style>
+@font-face{font-family:Shrikhand;src:url(f/shrikhand.woff2)}@font-face{font-family:Figtree;src:url(f/figtree.woff2);font-weight:300 900}
+:root{--wine:#3d0c14;--deep:#26060c;--cream:#f6ead2;--red:#d5303a;--teal:#1f9c97;--dim:#d9bfae}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--cream);font:500 17px/1.45 Figtree,system-ui,sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+button,select,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;background:none}
+:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.btn{background:rgba(246,234,210,.14);border-radius:10px;padding:11px 20px;font-weight:700;min-height:46px}.btn:hover{background:rgba(246,234,210,.26)}
+.btn.go{background:var(--red);font-size:20px;padding:13px 34px}.btn.go:hover{background:#ec4550}
+h1,h2{font-family:Shrikhand,serif;font-weight:400;margin:0;line-height:1.05}
+.screen{position:fixed;inset:0;display:flex}
+#title{flex-direction:column;justify-content:center;padding:0 6vw;background:linear-gradient(90deg,var(--deep) 12%,rgba(38,6,12,.75) 42%,transparent 72%)}
+#title h1{font-size:clamp(64px,10vw,150px);margin-left:-4px}
+#title p{margin:10px 0 30px;font-size:20px;color:var(--dim);max-width:26em}
+#title nav{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#title nav button{font-family:Shrikhand;font-size:34px;padding:5px 0;line-height:1.2;transition:transform .12s}#title nav button:hover,#title nav button:focus-visible{color:#ff6a6f;transform:translateX(10px)}
+#cam{position:fixed;left:6vw;bottom:34px;display:flex;gap:10px;align-items:center;font-size:16px;color:var(--dim)}
+#cam i{width:12px;height:12px;border-radius:50%;background:#e8a33c}#cam.ok i{background:#53c78a}#cam.bad i{background:var(--red)}
+#learn{background:rgba(38,6,12,.93);padding:4vh 5vw;gap:4vw}#learn .l{flex:1;display:flex;flex-direction:column}#learn .r{flex:1.1;display:flex;flex-direction:column;justify-content:center;gap:20px}#learn .l h2{font-size:46px;margin-bottom:18px}#lrows{overflow-y:auto;flex:1;padding:4px}
+#count{position:fixed;top:18px;left:50%;transform:translateX(-50%);display:flex;gap:12px}#count i{font:400 34px/54px Shrikhand;width:54px;text-align:center;border-radius:50%;background:rgba(38,6,12,.75)}#count i.on{background:var(--red)}
+#say{position:fixed;left:50%;top:84px;transform:translateX(-50%);font:400 44px/1.1 Shrikhand;text-align:center;text-shadow:0 3px 14px #000,0 0 4px #000;white-space:nowrap}
+#air{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:50;--p:0}#air::before{content:"";position:absolute;left:-31px;top:-31px;width:62px;height:62px;border-radius:50%;background:conic-gradient(#ff4a55 calc(var(--p)*360deg),rgba(246,234,210,.45) 0);mask:radial-gradient(circle,transparent 21px,#000 22px);filter:drop-shadow(0 2px 5px #000)}#air::after{content:"";position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 3px #26060c}
+#air.pause::after{left:-9px;width:6px;height:20px;top:-10px;border-radius:2px;box-shadow:12px 0 0 var(--cream)}#air.hit::before{animation:pop .3s}@keyframes pop{50%{transform:scale(1.5);opacity:.4}}
+.aired{outline:4px solid var(--cream)!important;outline-offset:3px}
+#airHint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(20,4,8,.9);padding:10px 22px;border-radius:12px;font-weight:650;z-index:49;pointer-events:none;white-space:nowrap}
+#end .btn,#brief .btn,#pause .btn{min-height:64px;padding:16px 34px;font-size:21px}
+#songs{background:rgba(38,6,12,.93);padding:4vh 5vw;gap:4vw}
+#songs .l{flex:1.15;display:flex;flex-direction:column}#songs .r{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px}
+#songs h2{font-size:46px;margin-bottom:18px}
+#rows{overflow-y:auto;flex:1;padding:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;width:100%;text-align:start;padding:14px 18px;border-radius:12px;margin-bottom:6px}
+.row b{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row span{color:var(--dim)}.row:hover{background:rgba(246,234,210,.09)}.row.on{background:var(--teal);color:#fff}.row.on span{color:#e2f7f4}
+.row em{font-style:normal;font-weight:700;text-align:end}
+#pick{font-size:clamp(38px,4.4vw,64px)}
+.set{display:grid;gap:7px}.set>b{font-size:16px}.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{background:rgba(246,234,210,.12);border-radius:9px;padding:10px 16px;font-weight:650;min-height:44px}.seg button.on{background:var(--cream);color:var(--wine)}
+.set small{color:var(--dim);font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#hud{position:fixed;inset:0;pointer-events:none;display:block}#hud .btn{pointer-events:auto}
+#score{position:fixed;left:26px;top:18px;font:400 46px/1 Shrikhand;text-shadow:0 2px 10px #000}#score small{display:block;font:700 18px Figtree;margin-top:6px}
+#name{position:fixed;right:26px;top:20px;text-align:end;font-weight:700;text-shadow:0 1px 6px #000}
+#bar{position:fixed;left:0;top:0;height:6px;background:var(--red);width:0}
+#tip{position:fixed;left:50%;top:22px;transform:translateX(-50%);background:rgba(38,6,12,.86);padding:10px 20px;border-radius:12px;max-width:90vw;text-align:center}
+.pop{align-items:center;justify-content:center;background:rgba(38,6,12,.72)}
+.card{background:var(--wine);border-radius:22px;padding:26px 36px;width:min(760px,94vw);max-height:94vh;overflow-y:auto;display:grid;gap:20px}
+.card h2{font-size:44px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px 32px}
+input[type=range]{width:100%;accent-color:var(--red);height:28px;margin:0}select{background:var(--deep);border:0;border-radius:9px;padding:10px 12px;width:100%;min-height:44px}
+label.set{font-weight:500}.big{font:400 84px/1 Shrikhand}.stats{display:flex;gap:34px;flex-wrap:wrap}.stats b{display:block;font-size:30px}
+kbd{background:rgba(246,234,210,.18);border-radius:5px;padding:1px 8px;font:700 15px Figtree}
+#sActs{position:sticky;bottom:-26px;background:var(--wine);padding:12px 0;z-index:2}
+</style></head><body>
+<canvas id="c"></canvas><div id="air" hidden></div><div id="airHint" data-until="0" hidden></div><video id="v" muted playsinline hidden></video>
+<div id="title" class="screen"><h1>Air Drums</h1><p>Sit in front of your webcam, hold two pens like drumsticks, and hit.</p>
+<nav><button id="mLearn">Learn to play</button><button id="mSongs">Play a song</button><button id="mFree">Free play</button><button id="mSet">Settings</button><button id="mQuit">Quit</button></nav>
+<div id="cam"><i></i><span id="camT">Starting camera</span></div></div>
+<div id="songs" class="screen" hidden><div class="l"><h2>Setlist</h2><div id="rows"></div><div class="acts" style="padding-top:14px"><button class="btn" id="back">Back</button><button class="btn" id="add">Add your own song</button><span id="addT" style="color:var(--dim)"></span></div><input type="file" id="file" accept="audio/*,video/mp4" hidden></div>
+<div class="r"><div><h2 id="pick"></h2><div id="pickT" style="color:var(--dim);font-size:19px"></div></div>
+<div class="set"><b>Notes</b><div class="seg" data-k="level"><button data-v="easy">Easy: main beats</button><button data-v="full">Full</button></div></div>
+<div class="set"><b>Speed</b><div class="seg" data-k="speed"><button data-v="0.6">60%</button><button data-v="0.8">80%</button><button data-v="1">100%</button></div></div>
+<div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div><small id="pedT"></small></div>
+<div class="set"><b>Video mode</b><div class="seg" data-k="show"><button data-v="off">Off</button><button data-v="on">On</button></div><small>For filming: every note comes out perfect whatever you hit. Your best scores stay untouched.</small></div>
+<div class="acts"><button class="btn go" id="play">Play</button><button class="btn" id="watch">Watch it first</button><button class="btn" id="del" hidden>Remove song</button></div></div></div>
+<div id="learn" class="screen" hidden><div class="l"><h2>Learn to play</h2><div id="lrows"></div><div class="acts" style="padding-top:14px"><button class="btn" id="lBack">Back</button></div></div><div class="r"><h2 id="lT" style="font-size:clamp(34px,4vw,56px)"></h2><p id="lD" style="font-size:21px;margin:0;max-width:30em"></p><div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div></div><div class="acts"><button class="btn go" id="lGo">Start</button><button class="btn" id="lTime">Skip to the timed part</button><button class="btn" id="lSee">Watch it</button></div></div></div>
+<div id="hud" hidden><div id="count"></div><div id="say"></div><div id="bar"></div><div id="score"></div><div id="name"></div><div id="tip" hidden></div></div>
+<div id="brief" class="screen pop" hidden><div class="card"><h2 id="bT"></h2><p id="bD" style="font-size:22px;margin:0"></p><div class="acts"><button class="btn go" id="bGo">Start</button><button class="btn" id="bList">Lessons</button></div></div></div>
+<div id="pause" class="screen pop" hidden><div class="card" style="width:min(420px,94vw)"><h2>Paused</h2><button class="btn go" id="resume">Resume</button><button class="btn" id="again">Start over</button><button class="btn" id="pSet">Settings</button><button class="btn" id="leave">Leave</button></div></div>
+<div id="end" class="screen pop" hidden><div class="card"><h2 id="eT"></h2><div class="big" id="eS"></div><div class="stats" id="eD"></div><div class="acts"><button class="btn go" id="eNext" hidden>Next lesson</button><button class="btn go" id="eAgain">Play again</button><button class="btn" id="eList">Setlist</button></div></div></div>
+<div id="sett" class="screen pop" hidden><div class="card" style="width:min(920px,96vw)"><h2>Settings</h2><div class="two">
+<div class="set"><b>Camera</b><select id="sCam" aria-label="Camera"></select><button class="btn" id="reCam">Look for cameras again</button></div>
+<div class="set"><b>Drums</b><div class="seg" data-k="kit"><button data-v="7">7 pieces</button><button data-v="5">5 bigger pieces</button></div><small>Fewer, bigger drums are easier to hit</small></div>
+<div class="set"><b>Hand controls in menus</b><div class="seg" data-k="air"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+<label class="set"><b>Hold time to press</b><input type="range" id="hold" min="0.5" max="1.8" step="0.1"><small>Shorter is faster, longer avoids accidents</small></label>
+<div class="set"><b>Aim help</b><div class="seg" data-k="assist"><button data-v="on">On</button><button data-v="off">Off</button></div><small>In songs, a hit close to the right drum counts for it</small></div>
+<div class="set"><b>What to follow</b><div class="seg" data-k="follow"><button data-v="hands">My hands</button><button data-v="tips">Coloured stick tips</button></div><small>Stick tips are the most accurate: bright tape on two pens, or two highlighters</small></div>
+<label class="set"><b>Hit strength</b><input type="range" id="sens" min="0.5" max="2" step="0.05"><small>Higher makes gentle hits louder</small></label>
+<div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div></div>
+<div class="set"><b>Pedals</b><div class="seg" data-k="feet"><button data-v="1">One</button><button data-v="hat">Two: hi-hat</button><button data-v="double">Two: double kick</button></div></div>
+<label class="set"><b>Stick length</b><input type="range" id="stick" min="0" max="2" step="0.05"></label>
+<label class="set"><b>Hit early</b><input type="range" id="look" min="0" max="150" step="5"><small>Raise it if the sound comes after your hand lands</small></label>
+<label class="set"><b>Drums volume</b><input type="range" id="vDrums" min="0" max="1.6" step="0.05"></label>
+<label class="set"><b>Music volume</b><input type="range" id="vMusic" min="0" max="1.4" step="0.05"></label>
+<label class="set"><b>Room echo</b><input type="range" id="vRoom" min="0" max="0.6" step="0.02"></label>
+<div class="set"><b>Reduce camera blur</b><div class="seg" data-k="sharp"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+<label class="set"><b>Camera picture brightness</b><input type="range" id="dim" min="0.2" max="1" step="0.05"></label>
+</div><div class="acts" id="sActs"><button class="btn go" id="sDone">Done</button><button class="btn" id="move">Move the drums</button><span style="color:var(--dim)"><kbd>F11</kbd> window or fullscreen</span><button class="btn" id="tipLearn">Learn tip colour</button><button class="btn" id="rep">Save speed report</button></div><div id="track" style="color:var(--dim)"></div></div></div>
+<div id="calib" class="screen" style="align-items:flex-end;justify-content:center;padding-bottom:40px;text-align:center" hidden><div style="background:rgba(38,6,12,.9);padding:20px 30px;border-radius:16px;max-width:640px"><div id="calT" style="font-size:22px;font-weight:700"></div><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn go" id="calGo" style="font-size:18px">Learn this colour</button><button class="btn" id="calX">Cancel</button></div></div></div>
+<div id="edit" class="screen" style="pointer-events:none;justify-content:center;align-items:flex-start;padding-top:24px" hidden><div class="acts" style="pointer-events:auto;background:rgba(38,6,12,.88);padding:12px 18px;border-radius:14px"><span>Drag drums. Scroll over one to resize it. Keep them side by side.</span><button class="btn" id="eReset">Reset</button><button class="btn go" id="eDone" style="font-size:17px">Done</button></div></div>
+<script src="strike.js"></script><script src="audio.js"></script><script src="songs.js"></script><script src="analyze.js"></script><script src="k/meta.js"></script><script src="learn.js"></script><script src="kit.js"></script><script src="track.js"></script><script src="main.js"></script><script src="air.js"></script>
+</body></html>

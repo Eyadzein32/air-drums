@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eyadzein.airdrums" android:versionCode="10400" android:versionName="1.4.0">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <!-- Needed only to serve the game's own files to itself on 127.0.0.1. Everything else is blocked in code. -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+  <application android:label="Air Drums" android:icon="@mipmap/icon" android:theme="@style/Game" android:hardwareAccelerated="true" android:largeHeap="true" android:usesCleartextTraffic="true" android:allowBackup="true">
+    <activity android:name=".Main" android:exported="true" android:screenOrientation="sensorLandscape" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

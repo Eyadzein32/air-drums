@@ -20,7 +20,7 @@ Play a full drum kit in the air. Air Drums is a Windows game that follows your h
 
 ## Play
 
-You need 64-bit Windows 10 or 11 and a webcam. Run the installer from this repository's Releases page. It isn't code-signed, so Windows may show a warning: choose "More info", then "Run anyway".
+You need 64-bit Windows 10 or 11 and a webcam. Download the installer from the [latest release](https://github.com/Eyadzein32/air-drums/releases/latest) and run it. It isn't code-signed, so Windows may show a warning: choose "More info", then "Run anyway".
 
 Sit close enough that both hands are clearly visible, with good light. A camera shutter of 1/100 s or faster helps a lot.
 

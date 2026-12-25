@@ -1,5 +1,6 @@
 const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d', { alpha: false });
 const DEF = { level: 'easy', speed: '1', pedal: 'key', feet: '1', sens: 1, stick: 1, look: 45, follow: 'hands', assist: 'on', air: 'on', hold: .9, show: 'off', done: 0, kit: '5', lay: {}, sharp: 'on', tip: null, vDrums: 1, vMusic: .7, vRoom: .16, dim: .75, cam: '', layout: null, v: 2, best: {}, lag: 0 };
+if (PHONE) { DEF.pedal = 'auto'; document.getElementById('lead').textContent = 'Prop your phone up sideways, sit back so it sees both hands, and hit. You can also tap the drums.'; document.querySelectorAll('.kk').forEach(b => b.textContent = 'Tap it'); }
 let P = { ...DEF }; try { P = { ...DEF, ...JSON.parse(localStorage.getItem('airdrums') || '{}') }; } catch (e) {}
 if (P.v !== 2 || !P.tip) { P.follow = 'hands'; } if (P.v !== 2) { P.v = 2; P.layout = null; P.stick = 1; P.look = 45; P.dim = .75; }
 if (P.tv !== 1) { P.tv = 1; P.lag = 0; if (P.kit === '7') P.kit = '5'; }
@@ -21,7 +22,7 @@ function show(s) {
 }
 function segs() {
   document.querySelectorAll('.seg').forEach(e => e.querySelectorAll('button').forEach(b => { b.classList.toggle('on', String(P[e.dataset.k]) === b.dataset.v); b.setAttribute('aria-pressed', b.classList.contains('on')); }));
-  $('pedT').textContent = { key: 'A USB foot pedal set to Space works too.', feet: 'Sit back so the camera sees your knees or feet, then lift and stamp.', auto: 'You only play with your hands.' }[P.pedal];
+  $('pedT').textContent = { key: PHONE ? 'Tap the kick drum on the screen.' : 'A USB foot pedal set to Space works too.', feet: 'Sit back so the camera sees your knees or feet, then lift and stamp.', auto: 'You only play with your hands.' }[P.pedal];
 }
 document.querySelectorAll('.seg').forEach(e => e.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; if (b.dataset.v === 'tips' && !P.tip) return calib(); P[e.dataset.k] = b.dataset.v; save(); Track.set(P); if (e.dataset.k === 'kit') Kit.layout(P.lay[P.kit], P.kit); segs(); list(); });
 const mmss = s => `${s / 60 | 0}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -36,7 +37,7 @@ function list() {
   $('pick').textContent = sel.title; $('pickT').textContent = `${sel.own ? 'Your song' : sel.style}, ${Math.round(sel.bpm)} beats a minute`; $('del').hidden = !sel.own;
 }
 $('mSongs').onclick = () => { segs(); list(); show('songs'); $('play').focus(); };
-$('mFree').onclick = () => free(); $('mQuit').onclick = () => window.close(); $('back').onclick = () => show('title');
+$('mFree').onclick = () => free(); $('mQuit').onclick = () => PHONE && window.AndroidApp ? AndroidApp.exit() : window.close(); $('back').onclick = () => show('title');
 $('play').onclick = () => start(sel); $('watch').onclick = () => start(sel, true);
 $('del').onclick = async () => { await db('readwrite', o => o.delete(sel.id)); mine = mine.filter(s => s !== sel); sel = null; list(); };
 $('add').onclick = () => $('file').click();
@@ -78,7 +79,7 @@ function nextStep() {
   const s = G.steps[G.i]; G.left = s.pads.filter(p => !(p === 'kick' && P.pedal === 'auto')); if (s.pads.includes('kick') && P.pedal === 'auto') { G.autoKick = true; if (!G.left.length) { setTimeout(() => { if (G && G.steps && G.steps[G.i] === s) { AudioKit.hit('kick', .8); Kit.flash('kick', .8); nextStep(); } }, 450); } } else G.autoKick = false;
   $('bar').style.width = 100 * G.i / G.steps.length + '%'; stepSay();
 }
-function stepSay() { const s = G.steps[G.i]; if (!s) return; const n = G.left.map(p => Kit.find(p).name.toLowerCase()); $('say').textContent = s.pads.length && !n.length ? 'Listen: kick' : 'Hit the ' + n.join(' and the ') + (s.how ? s.how === 'soft' ? ' softly' : ' hard' : '') + (G.left.includes('kick') && P.pedal === 'key' ? ' (Space)' : ''); }
+function stepSay() { const s = G.steps[G.i]; if (!s) return; const n = G.left.map(p => Kit.find(p).name.toLowerCase()); $('say').textContent = s.pads.length && !n.length ? 'Listen: kick' : 'Hit the ' + n.join(' and the ') + (s.how ? s.how === 'soft' ? ' softly' : ' hard' : '') + (G.left.includes('kick') && P.pedal === 'key' && !PHONE ? ' (Space)' : ''); }
 function stepHit(id, vol, snd) {
   const now = performance.now(); if (now - (G.at || 0) < 90 && id === G.last) return; AudioKit.hit(snd, vol); Kit.flash(id, vol); G.last = id; G.at = now; const s = G.steps[G.i]; if (!s || !G.left.length) return;
   if (!G.left.includes(id)) { say(id, 'Not this one', '#ffb0a0'); return; }
@@ -248,7 +249,7 @@ function frame() {
     if (screen !== 'calib') Kit.draw(g, now, vid ? .95 : 1); if (play) notes(t);
     if (screen === 'edit' || (G && (G.free || G.steps)) || (!vid && screen === 'play')) {
       g.font = `700 ${Math.max(14, H * .019)}px Figtree`; g.textAlign = 'center';
-      for (const p of [...Kit.pads, Kit.KICK]) { const hit = screen === 'edit' && p.id !== 'kick' && Kit.clash(p), s = hit ? p.name + ': too close' : `${p.name} (${p.key})`, y = p.id === 'kick' ? H * .985 : (p.y * H + Kit.ry(p) + H * .032), w = g.measureText(s).width; g.fillStyle = hit ? '#c4242f' : 'rgba(38,6,12,.75)'; g.beginPath(); g.roundRect(p.x * W - w / 2 - 8, y - H * .019, w + 16, H * .028, 6); g.fill(); g.fillStyle = '#f6ead2'; g.fillText(s, p.x * W, y); }
+      for (const p of [...Kit.pads, Kit.KICK]) { const hit = screen === 'edit' && p.id !== 'kick' && Kit.clash(p), s = hit ? p.name + ': too close' : PHONE ? p.name : `${p.name} (${p.key})`, y = p.id === 'kick' ? H * .985 : (p.y * H + Kit.ry(p) + H * .032), w = g.measureText(s).width; g.fillStyle = hit ? '#c4242f' : 'rgba(38,6,12,.75)'; g.beginPath(); g.roundRect(p.x * W - w / 2 - 8, y - H * .019, w + 16, H * .028, 6); g.fill(); g.fillStyle = '#f6ead2'; g.fillText(s, p.x * W, y); }
     }
     if (vid && screen !== 'sett' && screen !== 'calib') Track.sticks(g, H, G && G.show && G.run && screen === 'play' ? pull : null);
     if (screen === 'play') lessonDraw(now, t);

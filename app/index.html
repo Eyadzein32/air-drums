@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Air Drums</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; img-src 'self' data: blob:; worker-src 'self' blob:">
+<script src="phone.js"></script>
 <style>
 @font-face{font-family:Shrikhand;src:url(f/shrikhand.woff2)}@font-face{font-family:Figtree;src:url(f/figtree.woff2);font-weight:300 900}
 :root{--wine:#3d0c14;--deep:#26060c;--cream:#f6ead2;--red:#d5303a;--teal:#1f9c97;--dim:#d9bfae}
@@ -52,19 +53,28 @@ input[type=range]{width:100%;accent-color:var(--red);height:28px;margin:0}select
 label.set{font-weight:500}.big{font:400 84px/1 Shrikhand}.stats{display:flex;gap:34px;flex-wrap:wrap}.stats b{display:block;font-size:30px}
 kbd{background:rgba(246,234,210,.18);border-radius:5px;padding:1px 8px;font:700 15px Figtree}
 #sActs{position:sticky;bottom:-26px;background:var(--wine);padding:12px 0;z-index:2}
+canvas{touch-action:none}#air::before{-webkit-mask:radial-gradient(circle,transparent 21px,#000 22px)}
+/* phones: the same screens, packed for a short sideways display */
+.phone body{font-size:16px;-webkit-tap-highlight-color:transparent}.phone .desk{display:none}
+.phone #title h1{font-size:84px}.phone #title p{margin:4px 0 12px;font-size:17px}.phone #title nav button{font-size:29px;padding:3px 0}.phone #cam{bottom:14px}
+.phone #songs,.phone #learn{padding:16px 4vw;gap:3vw}.phone #songs .l h2,.phone #learn .l h2{font-size:32px;margin-bottom:8px}.phone .row{padding:9px 14px;margin-bottom:4px}.phone .row b{font-size:18px}
+.phone #songs .r,.phone #learn .r{gap:9px;overflow-y:auto;justify-content:safe center}.phone #pick,.phone #lT{font-size:34px!important}.phone #lD{font-size:18px!important}.phone #songs .r small{display:none}.phone #songs .set,.phone #learn .set{gap:4px}
+.phone .seg button{padding:7px 13px;min-height:40px}.phone .btn{min-height:44px;padding:9px 16px}.phone .btn.go{font-size:18px;padding:10px 26px}
+.phone .card{padding:18px 26px;gap:12px;border-radius:16px}.phone .card h2{font-size:32px}.phone .big{font-size:60px}.phone .stats b{font-size:24px}.phone #pause .card{gap:8px}.phone #pause .btn{min-height:48px;padding:8px 20px}
+.phone #end .btn,.phone #brief .btn{min-height:56px;padding:12px 26px;font-size:19px}.phone #sActs{bottom:-18px}.phone #say{font-size:34px;top:74px}.phone #score{font-size:36px}.phone #count i{width:44px;font:400 27px/44px Shrikhand}
 </style></head><body>
 <canvas id="c"></canvas><div id="air" hidden></div><div id="airHint" data-until="0" hidden></div><video id="v" muted playsinline hidden></video>
-<div id="title" class="screen"><h1>Air Drums</h1><p>Sit in front of your webcam, hold two pens like drumsticks, and hit.</p>
+<div id="title" class="screen"><h1>Air Drums</h1><p id="lead">Sit in front of your webcam, hold two pens like drumsticks, and hit.</p>
 <nav><button id="mLearn">Learn to play</button><button id="mSongs">Play a song</button><button id="mFree">Free play</button><button id="mSet">Settings</button><button id="mQuit">Quit</button></nav>
 <div id="cam"><i></i><span id="camT">Starting camera</span></div></div>
 <div id="songs" class="screen" hidden><div class="l"><h2>Setlist</h2><div id="rows"></div><div class="acts" style="padding-top:14px"><button class="btn" id="back">Back</button><button class="btn" id="add">Add your own song</button><span id="addT" style="color:var(--dim)"></span></div><input type="file" id="file" accept="audio/*,video/mp4" hidden></div>
 <div class="r"><div><h2 id="pick"></h2><div id="pickT" style="color:var(--dim);font-size:19px"></div></div>
 <div class="set"><b>Notes</b><div class="seg" data-k="level"><button data-v="easy">Easy: main beats</button><button data-v="full">Full</button></div></div>
 <div class="set"><b>Speed</b><div class="seg" data-k="speed"><button data-v="0.6">60%</button><button data-v="0.8">80%</button><button data-v="1">100%</button></div></div>
-<div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div><small id="pedT"></small></div>
+<div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key" class="kk">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div><small id="pedT"></small></div>
 <div class="set"><b>Video mode</b><div class="seg" data-k="show"><button data-v="off">Off</button><button data-v="on">On</button></div><small>For filming: every note comes out perfect whatever you hit. Your best scores stay untouched.</small></div>
 <div class="acts"><button class="btn go" id="play">Play</button><button class="btn" id="watch">Watch it first</button><button class="btn" id="del" hidden>Remove song</button></div></div></div>
-<div id="learn" class="screen" hidden><div class="l"><h2>Learn to play</h2><div id="lrows"></div><div class="acts" style="padding-top:14px"><button class="btn" id="lBack">Back</button></div></div><div class="r"><h2 id="lT" style="font-size:clamp(34px,4vw,56px)"></h2><p id="lD" style="font-size:21px;margin:0;max-width:30em"></p><div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div></div><div class="acts"><button class="btn go" id="lGo">Start</button><button class="btn" id="lTime">Skip to the timed part</button><button class="btn" id="lSee">Watch it</button></div></div></div>
+<div id="learn" class="screen" hidden><div class="l"><h2>Learn to play</h2><div id="lrows"></div><div class="acts" style="padding-top:14px"><button class="btn" id="lBack">Back</button></div></div><div class="r"><h2 id="lT" style="font-size:clamp(34px,4vw,56px)"></h2><p id="lD" style="font-size:21px;margin:0;max-width:30em"></p><div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key" class="kk">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div></div><div class="acts"><button class="btn go" id="lGo">Start</button><button class="btn" id="lTime">Skip to the timed part</button><button class="btn" id="lSee">Watch it</button></div></div></div>
 <div id="hud" hidden><div id="count"></div><div id="say"></div><div id="bar"></div><div id="score"></div><div id="name"></div><div id="tip" hidden></div></div>
 <div id="brief" class="screen pop" hidden><div class="card"><h2 id="bT"></h2><p id="bD" style="font-size:22px;margin:0"></p><div class="acts"><button class="btn go" id="bGo">Start</button><button class="btn" id="bList">Lessons</button></div></div></div>
 <div id="pause" class="screen pop" hidden><div class="card" style="width:min(420px,94vw)"><h2>Paused</h2><button class="btn go" id="resume">Resume</button><button class="btn" id="again">Start over</button><button class="btn" id="pSet">Settings</button><button class="btn" id="leave">Leave</button></div></div>
@@ -77,7 +87,7 @@ kbd{background:rgba(246,234,210,.18);border-radius:5px;padding:1px 8px;font:700 
 <div class="set"><b>Aim help</b><div class="seg" data-k="assist"><button data-v="on">On</button><button data-v="off">Off</button></div><small>In songs, a hit close to the right drum counts for it</small></div>
 <div class="set"><b>What to follow</b><div class="seg" data-k="follow"><button data-v="hands">My hands</button><button data-v="tips">Coloured stick tips</button></div><small>Stick tips are the most accurate: bright tape on two pens, or two highlighters</small></div>
 <label class="set"><b>Hit strength</b><input type="range" id="sens" min="0.5" max="2" step="0.05"><small>Higher makes gentle hits louder</small></label>
-<div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div></div>
+<div class="set"><b>Kick pedal</b><div class="seg" data-k="pedal"><button data-v="key" class="kk">Space key</button><button data-v="feet">Feet on camera</button><button data-v="auto">Plays itself</button></div></div>
 <div class="set"><b>Pedals</b><div class="seg" data-k="feet"><button data-v="1">One</button><button data-v="hat">Two: hi-hat</button><button data-v="double">Two: double kick</button></div></div>
 <label class="set"><b>Stick length</b><input type="range" id="stick" min="0" max="2" step="0.05"></label>
 <label class="set"><b>Hit early</b><input type="range" id="look" min="0" max="150" step="5"><small>Raise it if the sound comes after your hand lands</small></label>
@@ -86,7 +96,7 @@ kbd{background:rgba(246,234,210,.18);border-radius:5px;padding:1px 8px;font:700 
 <label class="set"><b>Room echo</b><input type="range" id="vRoom" min="0" max="0.6" step="0.02"></label>
 <div class="set"><b>Reduce camera blur</b><div class="seg" data-k="sharp"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
 <label class="set"><b>Camera picture brightness</b><input type="range" id="dim" min="0.2" max="1" step="0.05"></label>
-</div><div class="acts" id="sActs"><button class="btn go" id="sDone">Done</button><button class="btn" id="move">Move the drums</button><span style="color:var(--dim)"><kbd>F11</kbd> window or fullscreen</span><button class="btn" id="tipLearn">Learn tip colour</button><button class="btn" id="rep">Save speed report</button></div><div id="track" style="color:var(--dim)"></div></div></div>
+</div><div class="acts" id="sActs"><button class="btn go" id="sDone">Done</button><button class="btn" id="move">Move the drums</button><span class="desk" style="color:var(--dim)"><kbd>F11</kbd> window or fullscreen</span><button class="btn" id="tipLearn">Learn tip colour</button><button class="btn desk" id="rep">Save speed report</button></div><div id="track" style="color:var(--dim)"></div></div></div>
 <div id="calib" class="screen" style="align-items:flex-end;justify-content:center;padding-bottom:40px;text-align:center" hidden><div style="background:rgba(38,6,12,.9);padding:20px 30px;border-radius:16px;max-width:640px"><div id="calT" style="font-size:22px;font-weight:700"></div><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn go" id="calGo" style="font-size:18px">Learn this colour</button><button class="btn" id="calX">Cancel</button></div></div></div>
 <div id="edit" class="screen" style="pointer-events:none;justify-content:center;align-items:flex-start;padding-top:24px" hidden><div class="acts" style="pointer-events:auto;background:rgba(38,6,12,.88);padding:12px 18px;border-radius:14px"><span>Drag drums. Scroll over one to resize it. Keep them side by side.</span><button class="btn" id="eReset">Reset</button><button class="btn go" id="eDone" style="font-size:17px">Done</button></div></div>
 <script src="strike.js"></script><script src="audio.js"></script><script src="songs.js"></script><script src="analyze.js"></script><script src="k/meta.js"></script><script src="learn.js"></script><script src="kit.js"></script><script src="track.js"></script><script src="main.js"></script><script src="air.js"></script>

@@ -54,7 +54,7 @@ const Track = (() => {
       if (kind === 'body') gotBody(d); else if (kind === main()) got(kind, d); else d.frame.close();
     };
     o.w.onerror = e => { st.state = 'bad'; st.msg = 'Hand tracking could not start: ' + e.message; };
-    o.w.postMessage({ load: kind, key: opt.tip });
+    o.w.postMessage({ load: kind, key: opt.tip, phone: PHONE });
   }
   const wants = k => k === main() || (k === 'body' && opt.pedal === 'feet');
   async function pump(kind) {
@@ -90,11 +90,13 @@ const Track = (() => {
   async function pick(want) {
     let l = await cams();
     if (!l.length || l.some(d => !d.label)) { try { (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(t => t.stop()); } catch (e) { if (!l.length) throw e; } l = await cams(); }
+    if (PHONE) return l.find(d => d.deviceId === want) || l.find(d => /front|user|selfie/i.test(d.label)) || l[0];
     return l.find(d => d.deviceId === want) || l[0];
   }
   // Always name the exact camera: asking only for a speed lets Windows hand over a different one.
   async function open(dev) {
     const get = x => navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: dev.deviceId }, width: { ideal: opt.follow === 'tips' ? 640 : 1280 }, height: { ideal: opt.follow === 'tips' ? 360 : 720 }, ...x } });
+    if (PHONE) return get({ width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } });
     try { return await get({ frameRate: { min: 50, ideal: 60 } }); } catch (e) { if (e.name !== 'OverconstrainedError') throw e; return get({ frameRate: { ideal: 60 } }); }
   }
   let want = '', retry = 0;
@@ -107,7 +109,7 @@ const Track = (() => {
       t.onended = () => { if (id === gen) { st.state = 'bad'; st.msg = 'Camera disconnected'; again(id); } }; await wait(900); if (id === gen) shutter(id);
     } catch (e) {
       if (id !== gen) return; const n = dev && dev.label ? dev.label.replace(/ \(.*/, '') : 'the webcam';
-      st.state = 'bad'; st.msg = { NotFoundError: 'No webcam found. Plug one in, or play with the keyboard.', NotReadableError: `Another app is using ${n}. Close OBS and other camera apps; the game will connect by itself.`, NotAllowedError: 'Windows is blocking the camera. Allow it in Settings, Privacy, Camera.' }[e.name] || `Could not open ${n}: ${e.message || e.name}`; again(id);
+      st.state = 'bad'; st.msg = { NotFoundError: PHONE ? 'No camera found. You can still tap the drums.' : 'No webcam found. Plug one in, or play with the keyboard.', NotReadableError: PHONE ? 'Another app is using the camera. Close it and come back.' : `Another app is using ${n}. Close OBS and other camera apps; the game will connect by itself.`, NotAllowedError: PHONE ? 'Allow the camera for Air Drums in Android Settings, Apps. You can still tap the drums.' : 'Windows is blocking the camera. Allow it in Settings, Privacy, Camera.' }[e.name] || `Could not open ${n}: ${e.message || e.name}`; again(id);
     }
   }
   const again = id => { clearTimeout(retry); retry = setTimeout(() => { if (id === gen) start(want); }, 4000); };
@@ -128,8 +130,9 @@ const Track = (() => {
     }
   }
   const mid = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0, hi = a => a.length ? [...a].sort((x, y) => x - y)[a.length * .95 | 0] : 0;
-  const report = () => [`Following: ${main()}`, `Camera: ${st.cam} (${st.state})`, `Cameras Windows offers: ${st.list || 'none'}`, `Camera frames a second, measured: ${st.camFps}`, `Shutter: ${st.shutter}`, `Picture brightness: ${Math.round(st.luma)} of 255`, `Tracking frames a second: ${st.fps}`, `Tracking engine: ${W[main()] && W[main()].engine}`, `Tracking time: ${mid(log.ms).toFixed(1)} ms typical, ${hi(log.ms).toFixed(1)} ms slowest 5%`, `Hand size: ${Math.round(unit * 100)}% of the picture height`, `Camera frame to result: ${mid(log.age).toFixed(1)} ms typical, ${hi(log.age).toFixed(1)} ms slowest 5%`, `Frames without both hands: ${log.frames ? Math.round(100 * log.gaps / log.frames) : 0}% before filling in, ${log.frames ? Math.round(100 * log.lost / log.frames) : 0}% after`];
-  const api = { st, start, cams, draw, sticks, release, report, learn: () => new Promise(r => { wantLearn = r; }), get engine() { const o = W[main()]; return o && o.ready ? o.engine : ''; }, key(k) { if (W.tips) W.tips.w.postMessage({ key: k }); },
+  const report = () => [`Following: ${main()}`, `Camera: ${st.cam} (${st.state})`, `Cameras offered: ${st.list || 'none'}`, `Camera frames a second, measured: ${st.camFps}`, `Shutter: ${st.shutter}`, `Picture brightness: ${Math.round(st.luma)} of 255`, `Tracking frames a second: ${st.fps}`, `Tracking engine: ${W[main()] && W[main()].engine}`, `Tracking time: ${mid(log.ms).toFixed(1)} ms typical, ${hi(log.ms).toFixed(1)} ms slowest 5%`, `Hand size: ${Math.round(unit * 100)}% of the picture height`, `Camera frame to result: ${mid(log.age).toFixed(1)} ms typical, ${hi(log.age).toFixed(1)} ms slowest 5%`, `Frames without both hands: ${log.frames ? Math.round(100 * log.gaps / log.frames) : 0}% before filling in, ${log.frames ? Math.round(100 * log.lost / log.frames) : 0}% after`];
+  function stop() { gen++; clearTimeout(retry); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; st.state = 'wait'; }
+  const api = { st, start, stop, cams, draw, sticks, release, report, learn: () => new Promise(r => { wantLearn = r; }), get engine() { const o = W[main()]; return o && o.ready ? o.engine : ''; }, key(k) { if (W.tips) W.tips.w.postMessage({ key: k }); },
     set(o) { const s = opt.sharp, f = main(); opt = { ...o }; worker(main()); if (opt.pedal === 'feet') worker('body'); if (f !== main()) { dirs = {}; log.frames = log.gaps = log.lost = 0; log.ms = []; log.age = []; pump(main()); } if (s !== undefined && s !== opt.sharp) shutter(gen); }, size(w, h) { view = { w, h }; } };
   api.trail = trail; api.tips = () => { const n = performance.now() / 1000; return hands.tracks.filter(k => k.on && k.pts && n - k.t < .3); };
   return api;

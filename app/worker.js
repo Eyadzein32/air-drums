@@ -4,7 +4,7 @@ importScripts('v/vision.js');
 (() => {   // kept apart from the library's own names
 const VisionLib = Object.keys(self.module.exports).length ? self.module.exports : self.exports;
 let landmarker = null, trackMode = 'hands', lastT = 0;
-let helper = null, helped = null;
+let helper = null, helped = null, phone = false, solo = false, pace = [];
 async function load(m, also) {
   trackMode = m;
   const base = new URL('.', self.location.href).href;
@@ -12,6 +12,7 @@ async function load(m, also) {
   const buf = new Uint8Array(await (await fetch(base + (m === 'hands' ? 'v/hand.bin' : 'v/pose.bin'))).arrayBuffer());
   let err; const made = [];
   for (const delegate of ['GPU', 'CPU']) {
+    if (phone && made.length) break;      // phones: one engine only, memory is tight
     try {
       const baseOptions = { modelAssetBuffer: buf.slice(), delegate };
       const canvas = new OffscreenCanvas(1, 1);
@@ -25,7 +26,7 @@ async function load(m, also) {
   }
   if (made.length) {
     made.sort((x, y) => x.ms - y.ms); landmarker = made[0].one; engine = made[0].delegate; spare = made[1] || null; if (spare && spare.ms > 3 * made[0].ms + 5) { spare.one.close(); spare = null; }
-    if (also) { const r = await also; if (r.error) return postMessage(r); }
+    if (also) { const r = await also; if (r.error) solo = true; }      // no room for a second hand finder: use one
     return postMessage({ ready: made[0].delegate });
   }
   postMessage({ error: String(err && err.message || err) });
@@ -49,20 +50,21 @@ function merge(L, R) {
   return out.slice(0, 2).map(h => h.l);
 }
 onmessage = async e => {
-  const d = e.data;
+  const d = e.data; if (d.phone) phone = true;
   if (d.load === 'half') { await load('hands'); trackMode = 'half'; return; }
   if (d.load === 'hands') {
-    helper = new Worker('worker.js'); const up = new Promise(r => { helper.onmessage = q => { if (q.data.half) { helped && helped(q.data.half); } else if (q.data.ready || q.data.error) r(q.data); }; }); helper.postMessage({ load: 'half' });
+    helper = new Worker('worker.js'); const up = new Promise(r => { helper.onmessage = q => { if (q.data.half) { helped && helped(q.data.half); } else if (q.data.ready || q.data.error) r(q.data); }; }); helper.postMessage({ load: 'half', phone });
     const a = up; await load('hands', a); return;
   }
   if (d.load) return load(d.load);
   const t0 = performance.now(); let out = [], real = 0;
   if (trackMode === 'half') { try { if (landmarker) out = look(d.frame); } catch (err) {} d.frame.close(); postMessage({ half: out }); if (out.length) tune(performance.now() - t0); return; }
   try {
-    if (landmarker && trackMode === 'hands') {
+    if (landmarker && trackMode === 'hands' && solo) { out = look(d.frame); real = out.length; out = bridge(d.frame, out, d.t / 1000); if (real) tune(performance.now() - t0); }
+    else if (landmarker && trackMode === 'hands') {
       const W = d.frame.width, H = d.frame.height, w = Math.round(W * TILE), [A, B] = await Promise.all([createImageBitmap(d.frame, 0, 0, w, H), createImageBitmap(d.frame, W - w, 0, w, H)]);
       const other = new Promise(r => { helped = r; setTimeout(() => r([]), 250); }); helper.postMessage({ frame: B }, [B]); const t1 = performance.now(), L = look(A); A.close(); if (L.length) tune(performance.now() - t1);
-      out = merge(L, await other); real = out.length; out = bridge(d.frame, out, d.t / 1000);
+      out = merge(L, await other); if (phone) { pace.push(performance.now() - t0); if (pace.length >= 30) { if (pace.sort((a, b) => a - b)[15] > 60) { solo = true; helper.terminate(); } pace = []; } }   // too slow on this phone: search the whole picture once instead real = out.length; out = bridge(d.frame, out, d.t / 1000);
     } else if (landmarker) out = look(d.frame);
   } catch (err) { postMessage({ error: String(err.message || err) }); }
   const ms = performance.now() - t0;

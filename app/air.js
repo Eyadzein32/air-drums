@@ -27,7 +27,7 @@ const Air = (() => {
   function press(e) {
     count++; el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); held = 0; wait = e; AudioKit.init().then(() => { vols(); AudioKit.hit('chick', .35); });
     if (e.type === 'range') { drag = { e, y }; return; }
-    if (e.id === 'add') { tip2('Choosing a file needs the mouse.'); return; }
+    if (e.id === 'add') { tip2(PHONE ? 'Tap the button with your finger to choose a file.' : 'Choosing a file needs the mouse.'); return; }
     e.click();
   }
   function tip2(t) { hint.textContent = t; hint.hidden = false; hint.dataset.until = performance.now() + 3500; }

@@ -21,7 +21,7 @@ const Kit = (() => {
     while (sw > tw * 2) { const t = document.createElement('canvas'); t.width = Math.ceil(src.width / 2); t.height = Math.ceil(src.height / 2); const q = t.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(src, 0, 0, t.width, t.height); src = t; sw = t.width; }
     g.drawImage(src, pad, pad, m.w * R, m.h * R); spr[key] = { c, w, h, ox: m.ox * R + pad, oy: m.oy * R + pad };
   }
-  const scale0 = w => Math.min(devicePixelRatio || 1, 1920 / w), scale = () => scale0(W);
+  const scale0 = w => Math.min(devicePixelRatio || 1, (PHONE ? 1500 : 1920) / w), scale = () => scale0(W);
   function resize(w, h) {
     W = w; H = h; if (!img.stick) return;
     for (const p of pads) { bake(p.id, p.id, p.rx * W, true); if (p.cym) bake(p.id + 'S', 'stand', p.rx * W, false); }

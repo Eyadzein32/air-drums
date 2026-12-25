@@ -13,5 +13,5 @@ aapt package -f -M AndroidManifest.xml -S res -A $O/assets -I "$SDK" -0 mp3 -0 w
 (cd $O && aapt add raw.apk classes.dex >/dev/null)
 zipalign -f 4 $O/raw.apk $O/aligned.apk
 if [ -z "$KEYSTORE" ]; then KEYSTORE=$O/test.jks; KEYPASS=testkey; keytool -genkeypair -keystore $KEYSTORE -storepass $KEYPASS -keypass $KEYPASS -alias airdrums -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Air Drums test" >/dev/null 2>&1; fi
-export KEYPASS; apksigner sign --ks "$KEYSTORE" --ks-key-alias airdrums --ks-pass env:KEYPASS --out ../dist/AirDrums-Android-1.4.apk $O/aligned.apk
-apksigner verify --verbose ../dist/AirDrums-Android-1.4.apk | head -5
+export KEYPASS; apksigner sign --ks "$KEYSTORE" --ks-key-alias airdrums --ks-pass env:KEYPASS --out ../dist/AirDrums-Android-1.5.apk $O/aligned.apk
+apksigner verify --verbose ../dist/AirDrums-Android-1.5.apk | head -5

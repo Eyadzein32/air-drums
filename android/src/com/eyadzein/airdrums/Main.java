@@ -65,7 +65,7 @@ public class Main extends Activity {
     s.setTextZoom(100);
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(true);      // to read the song you pick
-    s.setUserAgentString(s.getUserAgentString() + " AirDrumsAndroid/1.4");
+    s.setUserAgentString(s.getUserAgentString() + " AirDrumsAndroid/1.5");
     web.addJavascriptInterface(new Bridge(), "AndroidApp");
     web.setWebViewClient(new WebViewClient() {
       // No @Override: this one is newer than the library the build script compiles against, and Android still calls it.

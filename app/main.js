@@ -1,11 +1,12 @@
-const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d', { alpha: false });
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d', { alpha: PHONE });
 const DEF = { level: 'easy', speed: '1', pedal: 'key', feet: '1', sens: 1, stick: 1, look: 45, follow: 'hands', assist: 'on', air: 'on', hold: .9, show: 'off', done: 0, kit: '5', lay: {}, sharp: 'on', tip: null, vDrums: 1, vMusic: .7, vRoom: .16, dim: .75, cam: '', layout: null, v: 2, best: {}, lag: 0 };
-if (PHONE) { DEF.pedal = 'auto'; document.getElementById('lead').textContent = 'Prop your phone up sideways, sit back so it sees both hands, and hit. You can also tap the drums.'; document.querySelectorAll('.kk').forEach(b => b.textContent = 'Tap it'); }
+if (PHONE) { DEF.pedal = 'auto'; DEF.look = 80; document.getElementById('lead').textContent = 'Prop your phone up sideways, sit back so it sees both hands, and hit. You can also tap the drums.'; document.querySelectorAll('.kk').forEach(b => b.textContent = 'Tap it'); }
 let P = { ...DEF }; try { P = { ...DEF, ...JSON.parse(localStorage.getItem('airdrums') || '{}') }; } catch (e) {}
 if (P.v !== 2 || !P.tip) { P.follow = 'hands'; } if (P.v !== 2) { P.v = 2; P.layout = null; P.stick = 1; P.look = 45; P.dim = .75; }
 if (P.tv !== 1) { P.tv = 1; P.lag = 0; if (P.kit === '7') P.kit = '5'; }
 if (P.kv !== 1) { P.kv = 1; P.lay = {}; }
 if (P.cv !== 1) { P.cv = 1; P.cam = ''; }
+if (PHONE && P.pv !== 1) { P.pv = 1; P.look = 80; }
 const save = () => { try { localStorage.setItem('airdrums', JSON.stringify(P)); } catch (e) {} };
 let W = 0, H = 0, screen = 'title', G = null, sel = null, mine = [], leftKey = false, setFrom = 'title', texts = [], drag = null;
 const LEADT = 1.9, wins = () => P.level === 'easy' || (G && G.lesson) ? [.09, .16, .26] : [.06, .11, .18];
@@ -260,7 +261,9 @@ function frame() {
     if (screen === 'play' && G && G.free && st.small && st.hands && P.follow === 'hands' && now - (frame.far || -1e9) > 20000) { frame.far = now; tip('Your hands look small to the camera. Move closer for more accurate hits.', 5); }
   }
   const c = $('cam'); c.className = st.state === 'bad' ? 'bad' : st.hands ? 'ok' : ''; const ct = st.state === 'bad' ? st.msg : st.state === 'wait' ? 'Starting camera' : !Track.engine ? 'Loading hand tracking' : st.hands ? (st.hands > 1 ? P.follow === 'tips' ? 'Both tips seen' : 'Both hands seen' : P.follow === 'tips' ? 'One tip seen' : 'One hand seen') : P.follow === 'tips' ? 'Camera on. Raise your sticks.' : 'Camera on. Raise your hands.'; if (ct !== frame.ct) $('camT').textContent = frame.ct = ct;
-  if (screen === 'sett') $('track').textContent = st.state === 'bad' ? st.msg : Track.engine ? `Camera ${st.camFps} pictures a second, tracking ${st.fps}, ${Math.round(st.ms)} ms each, shutter ${st.shutter || 'checking'}, ${st.hands} ${P.follow === 'tips' ? 'tips' : 'hands'} seen${P.pedal === 'feet' ? ', ' + st.feet + ' feet' : ''}` : '';
+  frame.n = (frame.n || 0) + 1; if (now - (frame.s || 0) > 1000) { frame.r = Math.round(frame.n * 1000 / (now - (frame.s || now - 1000))); frame.n = 0; frame.s = now; }
+  if (screen === 'sett' && PHONE && st.state !== 'bad') $('track').textContent = `Camera ${st.camFps} a second, hands followed ${st.fps}, checked ${st.fixes || 0} (${Math.round(st.ms)} ms, ${Track.engine}), screen ${frame.r || 0}`;
+  else if (screen === 'sett') $('track').textContent = st.state === 'bad' ? st.msg : Track.engine ? `Camera ${st.camFps} pictures a second, tracking ${st.fps}, ${Math.round(st.ms)} ms each, shutter ${st.shutter || 'checking'}, ${st.hands} ${P.follow === 'tips' ? 'tips' : 'hands'} seen${P.pedal === 'feet' ? ', ' + st.feet + ' feet' : ''}` : '';
   if (window.airReady) Air.tick(now);
   requestAnimationFrame(frame);
 }

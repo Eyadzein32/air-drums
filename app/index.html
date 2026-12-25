@@ -54,6 +54,8 @@ label.set{font-weight:500}.big{font:400 84px/1 Shrikhand}.stats{display:flex;gap
 kbd{background:rgba(246,234,210,.18);border-radius:5px;padding:1px 8px;font:700 15px Figtree}
 #sActs{position:sticky;bottom:-26px;background:var(--wine);padding:12px 0;z-index:2}
 canvas{touch-action:none}#air::before{-webkit-mask:radial-gradient(circle,transparent 21px,#000 22px)}
+/* phones: the camera plays in its own layer under the drums, which is much lighter than drawing it every frame */
+.phone body{background:transparent}.phone #v{display:block!important;position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;transform:scaleX(-1);z-index:-1}
 /* phones: the same screens, packed for a short sideways display */
 .phone body{font-size:16px;-webkit-tap-highlight-color:transparent}.phone .desk{display:none}
 .phone #title h1{font-size:84px}.phone #title p{margin:4px 0 12px;font-size:17px}.phone #title nav button{font-size:29px;padding:3px 0}.phone #cam{bottom:14px}
@@ -99,5 +101,5 @@ canvas{touch-action:none}#air::before{-webkit-mask:radial-gradient(circle,transp
 </div><div class="acts" id="sActs"><button class="btn go" id="sDone">Done</button><button class="btn" id="move">Move the drums</button><span class="desk" style="color:var(--dim)"><kbd>F11</kbd> window or fullscreen</span><button class="btn" id="tipLearn">Learn tip colour</button><button class="btn desk" id="rep">Save speed report</button></div><div id="track" style="color:var(--dim)"></div></div></div>
 <div id="calib" class="screen" style="align-items:flex-end;justify-content:center;padding-bottom:40px;text-align:center" hidden><div style="background:rgba(38,6,12,.9);padding:20px 30px;border-radius:16px;max-width:640px"><div id="calT" style="font-size:22px;font-weight:700"></div><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn go" id="calGo" style="font-size:18px">Learn this colour</button><button class="btn" id="calX">Cancel</button></div></div></div>
 <div id="edit" class="screen" style="pointer-events:none;justify-content:center;align-items:flex-start;padding-top:24px" hidden><div class="acts" style="pointer-events:auto;background:rgba(38,6,12,.88);padding:12px 18px;border-radius:14px"><span>Drag drums. Scroll over one to resize it. Keep them side by side.</span><button class="btn" id="eReset">Reset</button><button class="btn go" id="eDone" style="font-size:17px">Done</button></div></div>
-<script src="strike.js"></script><script src="audio.js"></script><script src="songs.js"></script><script src="analyze.js"></script><script src="k/meta.js"></script><script src="learn.js"></script><script src="kit.js"></script><script src="track.js"></script><script src="main.js"></script><script src="air.js"></script>
+<script src="strike.js"></script><script src="audio.js"></script><script src="songs.js"></script><script src="analyze.js"></script><script src="k/meta.js"></script><script src="learn.js"></script><script src="kit.js"></script><script src="fuse.js"></script><script src="track.js"></script><script src="main.js"></script><script src="air.js"></script>
 </body></html>

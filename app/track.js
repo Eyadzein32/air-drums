@@ -6,6 +6,13 @@ const Track = (() => {
   const W = {}, seen = [], camSeen = [], log = { ms: [], age: [], gaps: 0, lost: 0, frames: 0 };
   const trail = [];
   let stream = null, view = { w: 1, h: 1 }, opt = {}, gen = 0, cap = 0, shown = null, shownAt = 0, dirs = {}, wantLearn = null, unit = .13, applied = null;
+  // Phones follow the hands on every camera frame here, and let the slow hand model only correct them.
+  const fuse = PHONE ? new Fuse() : null, fixSeen = []; let thumb = null, sent = 0; const light = () => PHONE && opt.follow !== 'tips';
+  if (PHONE) document.body.insertBefore(v, document.body.firstChild);
+  function follow(t) {
+    const h = Math.max(60, Math.round(Fuse.W * v.videoHeight / v.videoWidth)); if (!thumb || thumb.canvas.height !== h) { const c = document.createElement('canvas'); c.width = Fuse.W; c.height = h; thumb = c.getContext('2d', { willReadFrequently: true }); fuse.slots = []; fuse.past = []; fuse.last = fuse.bg = null; }
+    thumb.drawImage(v, 0, 0, Fuse.W, h); fuse.frame(thumb.getImageData(0, 0, Fuse.W, h), t / 1000); got('hands', { t, out: fuse.shapes(), ms: st.ms });
+  }
   const main = () => opt.follow === 'tips' ? 'tips' : 'hands';
   // camera point (0..1) -> stage units (1 = stage height), mirrored, picture cropped to fill
   function cover() { const a = (v.videoWidth || 16) / (v.videoHeight || 9), s = view.w / view.h; return a > s ? { h: 1, w: a, ox: (s - a) / 2, oy: 0 } : { w: s, h: s / a, ox: 0, oy: (1 - s / a) / 2 }; }
@@ -24,7 +31,7 @@ const Track = (() => {
   }
   function got(kind, d) {
     const nowMs = performance.now(), now = nowMs / 1000, c = cover(), t = d.t / 1000;
-    if (shown) shown.close(); shown = d.frame; shownAt = nowMs;            // draw exactly the picture these points came from
+    if (shown) shown.close(); shown = d.frame || null; shownAt = nowMs;            // draw exactly the picture these points came from
     st.fps = tick(seen, now); st.ms = d.ms; st.hands = d.out.length; log.frames++; if ((d.real === undefined ? d.out.length : d.real) < 2) log.gaps++; if (d.out.length < 2) log.lost++; log.ms.push(d.ms); log.age.push(nowMs - d.t); if (log.ms.length > 600) { log.ms.shift(); log.age.shift(); }
     if (d.learned && wantLearn) { const f = wantLearn; wantLearn = null; f(d.learned); }
     let list;
@@ -51,20 +58,22 @@ const Track = (() => {
       if (d.ready) { o.ready = true; o.busy = false; o.engine = d.ready; return pump(kind); }
       if (d.error) { console.error(kind, d.error); if (!o.ready) { st.state = 'bad'; st.msg = 'Hand tracking could not start: ' + d.error; } return; }
       o.busy = false; pump(kind);                                         // start on the newest frame before anything else
-      if (kind === 'body') gotBody(d); else if (kind === main()) got(kind, d); else d.frame.close();
+      if (kind === 'body') gotBody(d); else if (kind === 'hands' && light()) { st.ms = d.ms; st.fixes = tick(fixSeen, performance.now() / 1000); fuse.fix(d.out, d.t / 1000); }
+      else if (kind === main()) got(kind, d); else if (d.frame) d.frame.close();
     };
     o.w.onerror = e => { st.state = 'bad'; st.msg = 'Hand tracking could not start: ' + e.message; };
     o.w.postMessage({ load: kind, key: opt.tip, phone: PHONE });
   }
   const wants = k => k === main() || (k === 'body' && opt.pedal === 'feet');
   async function pump(kind) {
-    const o = W[kind]; if (!o || !o.ready || o.busy || !cap || o.last === cap || !wants(kind)) return; o.busy = true; const t = o.last = cap;
-    try { const f = await createImageBitmap(v); o.w.postMessage({ frame: f, t, learn: kind === 'tips' && !!wantLearn }, [f]); } catch (e) { o.busy = false; }
+    const o = W[kind]; if (!o || !o.ready || o.busy || !cap || o.last === cap || !wants(kind)) return; if (kind === 'hands' && light()) { if (performance.now() - sent < (fuse.slots.length > 1 ? 75 : 30)) return; sent = performance.now(); } o.busy = true; const t = o.last = cap;
+    try { const f = await (PHONE && kind !== 'tips' ? createImageBitmap(v, { resizeWidth: 480, resizeHeight: Math.round(480 * v.videoHeight / v.videoWidth), resizeQuality: 'medium' }) : createImageBitmap(v)); o.w.postMessage({ frame: f, t, learn: kind === 'tips' && !!wantLearn }, [f]); } catch (e) { o.busy = false; }
   }
   function loop(id) {
     if (id !== gen) return;
     v.requestVideoFrameCallback((now, m) => {
       const n = performance.now(); cap = m.captureTime && n - m.captureTime < 200 && n >= m.captureTime ? m.captureTime : n - 12;
+      if (light()) follow(cap);
       st.camFps = tick(camSeen, n / 1000); pump(main()); if (opt.pedal === 'feet') pump('body'); loop(id);
     });
   }
@@ -96,7 +105,7 @@ const Track = (() => {
   // Always name the exact camera: asking only for a speed lets Windows hand over a different one.
   async function open(dev) {
     const get = x => navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: dev.deviceId }, width: { ideal: opt.follow === 'tips' ? 640 : 1280 }, height: { ideal: opt.follow === 'tips' ? 360 : 720 }, ...x } });
-    if (PHONE) return get({ width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } });
+    if (PHONE) return get({ width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 60 } });
     try { return await get({ frameRate: { min: 50, ideal: 60 } }); } catch (e) { if (e.name !== 'OverconstrainedError') throw e; return get({ frameRate: { ideal: 60 } }); }
   }
   let want = '', retry = 0;
@@ -116,7 +125,8 @@ const Track = (() => {
   // A webcam plugged in later takes over from nothing, or from a pretend camera nobody chose.
   navigator.mediaDevices.addEventListener('devicechange', async () => { const l = await cams(), top = l[0]; if (api.onList) api.onList(); if (st.state === 'bad' || (st.fake && !want && top && !FAKE.test(top.label))) start(want); });
   function draw(g, w, h, dim) {
-    if (st.state !== 'ok' || !v.videoWidth) return false; const c = cover(), locked = shown && st.fps >= 15 && performance.now() - shownAt < 150, pic = locked ? shown : v;
+    if (st.state !== 'ok' || !v.videoWidth) return false; if (PHONE) { g.clearRect(0, 0, w, h); g.fillStyle = `rgba(20,4,8,${1 - dim})`; g.fillRect(0, 0, w, h); return true; }
+    const c = cover(), locked = shown && st.fps >= 15 && performance.now() - shownAt < 150, pic = locked ? shown : v;
     const one = () => { g.save(); g.translate(w, 0); g.scale(-1, 1); g.drawImage(pic, c.ox * h, c.oy * h, c.w * h, c.h * h); g.restore(); };
     one(); const k = Math.min(1, 95 / Math.max(20, st.luma || 95) - 1); if (k > .08) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = k; one(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }  // lift a dark picture
     g.fillStyle = `rgba(20,4,8,${1 - dim})`; g.fillRect(0, 0, w, h); return true;

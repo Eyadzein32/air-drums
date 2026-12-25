@@ -2,9 +2,10 @@
 self.exports = {}; self.module = { exports: self.exports };
 importScripts('v/vision.js');
 (() => {   // kept apart from the library's own names
+let SURE = { minHandDetectionConfidence: 0.22, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3 };
 const VisionLib = Object.keys(self.module.exports).length ? self.module.exports : self.exports;
 let landmarker = null, trackMode = 'hands', lastT = 0;
-let helper = null, helped = null, phone = false, solo = false, pace = [];
+let helper = null, helped = null, phone = false, solo = false;
 async function load(m, also) {
   trackMode = m;
   const base = new URL('.', self.location.href).href;
@@ -12,12 +13,11 @@ async function load(m, also) {
   const buf = new Uint8Array(await (await fetch(base + (m === 'hands' ? 'v/hand.bin' : 'v/pose.bin'))).arrayBuffer());
   let err; const made = [];
   for (const delegate of ['GPU', 'CPU']) {
-    if (phone && made.length) break;      // phones: one engine only, memory is tight
     try {
       const baseOptions = { modelAssetBuffer: buf.slice(), delegate };
       const canvas = new OffscreenCanvas(1, 1);
       const one = m === 'hands'
-        ? await VisionLib.HandLandmarker.createFromOptions(files, { baseOptions, canvas, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.22, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3 })
+        ? await VisionLib.HandLandmarker.createFromOptions(files, { baseOptions, canvas, runningMode: 'VIDEO', numHands: 2, ...SURE })
         : await VisionLib.PoseLandmarker.createFromOptions(files, { baseOptions, canvas, runningMode: 'VIDEO', numPoses: 1 });
       const warm = new OffscreenCanvas(256, 256); warm.getContext('2d').fillRect(0, 0, 256, 256);
       let ms = 0; for (let i = 0; i < 4; i++) { const t = performance.now(); one.detectForVideo(warm, lastT = Math.max(lastT + .1, t)); if (i) ms += (performance.now() - t) / 3; }
@@ -37,7 +37,8 @@ function tune(ms) {
   if (!spare) return; trial.push(ms); if (trial.length < 25) return;
   const mid = trial.sort((a, b) => a - b)[12]; trial = [];
   if (!first) { first = mid; const x = { one: landmarker, delegate: engine }; landmarker = spare.one; engine = spare.delegate; spare = x; return; }
-  if (first < mid) { landmarker.close(); landmarker = spare.one; engine = spare.delegate; } else spare.one.close();
+  // Phones: the processor leaves the graphics chip free to draw, so it wins unless it is clearly slower.
+  const lean = phone ? (engine === 'CPU' ? 1.5 : 1 / 1.5) : 1; if (first * lean < mid) { landmarker.close(); landmarker = spare.one; engine = spare.delegate; } else spare.one.close();
   spare = null; postMessage({ engine });
 }
 const TILE = .58;
@@ -50,8 +51,9 @@ function merge(L, R) {
   return out.slice(0, 2).map(h => h.l);
 }
 onmessage = async e => {
-  const d = e.data; if (d.phone) phone = true;
+  const d = e.data; if (d.phone) phone = true; if (d.sure) SURE = d.sure;
   if (d.load === 'half') { await load('hands'); trackMode = 'half'; return; }
+  if (d.load === 'hands' && phone) { solo = true; return load('hands'); }      // phones: one hand finder keeps the picture smooth
   if (d.load === 'hands') {
     helper = new Worker('worker.js'); const up = new Promise(r => { helper.onmessage = q => { if (q.data.half) { helped && helped(q.data.half); } else if (q.data.ready || q.data.error) r(q.data); }; }); helper.postMessage({ load: 'half', phone });
     const a = up; await load('hands', a); return;
@@ -60,15 +62,17 @@ onmessage = async e => {
   const t0 = performance.now(); let out = [], real = 0;
   if (trackMode === 'half') { try { if (landmarker) out = look(d.frame); } catch (err) {} d.frame.close(); postMessage({ half: out }); if (out.length) tune(performance.now() - t0); return; }
   try {
-    if (landmarker && trackMode === 'hands' && solo) { out = look(d.frame); real = out.length; out = bridge(d.frame, out, d.t / 1000); if (real) tune(performance.now() - t0); }
+    if (landmarker && trackMode === 'hands' && solo) { out = look(d.frame); real = out.length; if (!phone) out = bridge(d.frame, out, d.t / 1000); if (real) tune(performance.now() - t0); }
     else if (landmarker && trackMode === 'hands') {
       const W = d.frame.width, H = d.frame.height, w = Math.round(W * TILE), [A, B] = await Promise.all([createImageBitmap(d.frame, 0, 0, w, H), createImageBitmap(d.frame, W - w, 0, w, H)]);
       const other = new Promise(r => { helped = r; setTimeout(() => r([]), 250); }); helper.postMessage({ frame: B }, [B]); const t1 = performance.now(), L = look(A); A.close(); if (L.length) tune(performance.now() - t1);
-      out = merge(L, await other); if (phone) { pace.push(performance.now() - t0); if (pace.length >= 30) { if (pace.sort((a, b) => a - b)[15] > 60) { solo = true; helper.terminate(); } pace = []; } }   // too slow on this phone: search the whole picture once instead real = out.length; out = bridge(d.frame, out, d.t / 1000);
+      out = merge(L, await other);
+      real = out.length; out = bridge(d.frame, out, d.t / 1000);
     } else if (landmarker) out = look(d.frame);
   } catch (err) { postMessage({ error: String(err.message || err) }); }
   const ms = performance.now() - t0;
-  if (trackMode === 'hands') postMessage({ t: d.t, out, real, ms, frame: d.frame }, [d.frame]); else { d.frame.close(); postMessage({ t: d.t, out, ms }); if (out.length) tune(ms); }
+  if (phone && trackMode === 'hands') { d.frame.close(); postMessage({ t: d.t, out, real, ms }); }
+  else if (trackMode === 'hands') postMessage({ t: d.t, out, real, ms, frame: d.frame }, [d.frame]); else { d.frame.close(); postMessage({ t: d.t, out, ms }); if (out.length) tune(ms); }
 };
 
 /* When a fast hand smears, the hand model lets go for a few frames. While it still sees the hand we learn that hand's
